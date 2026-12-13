@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 import { execFile } from "node:child_process"
 import { createHash, randomBytes } from "node:crypto"
-import { readFile } from "node:fs/promises"
+import { readdir, readFile, stat } from "node:fs/promises"
 import { createServer } from "node:http"
-import { resolve } from "node:path"
+import { basename, extname, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 
-const USAGE = "usage: serve.mjs <page.html> [--timeout 2h] [--no-open]"
+const USAGE = "usage: serve.mjs <page.html | directory> [--timeout 2h] [--no-open]"
 const MAX_BODY_BYTES = 64 * 1024
 const UNIT_MS = { s: 1000, m: 60_000, h: 3_600_000 }
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png" }
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -25,10 +26,11 @@ if (positionals.length !== 1 || timeoutMatch == null) {
 }
 
 const file = resolve(positionals[0])
-await readFile(file).catch(() => {
+const info = await stat(file).catch(() => {
   console.error(`Cannot read ${file}`)
   process.exit(66)
 })
+const isDirectory = info.isDirectory()
 
 const token = randomBytes(32).toString("hex")
 const pagePath = `/${token}/`
@@ -82,6 +84,24 @@ const server = createServer(async (req, res) => {
 
   if (req.method === "GET" && pathname === `/${token}`) {
     res.writeHead(302, { location: pagePath }).end()
+    return
+  }
+
+  if (req.method === "GET" && isDirectory && pathname === pagePath) {
+    const pages = (await readdir(file)).filter((name) => name.endsWith(".html")).sort()
+    const links = pages.map((name) => `<li><a href="${encodeURIComponent(name)}">${name}</a></li>`).join("")
+    res.writeHead(200, { "content-type": TYPES[".html"], "cache-control": "no-store" }).end(`<!doctype html><ul style="font:16px system-ui;line-height:2">${links}</ul>`)
+    return
+  }
+
+  const assetName = decodeURIComponent(pathname.slice(pagePath.length))
+  if (req.method === "GET" && isDirectory && pathname.startsWith(pagePath) && assetName === basename(assetName) && TYPES[extname(assetName)] != null) {
+    const asset = await readFile(join(file, assetName)).catch(() => null)
+    if (asset == null) {
+      res.writeHead(404).end()
+      return
+    }
+    res.writeHead(200, { "content-type": TYPES[extname(assetName)], "cache-control": "no-store" }).end(asset)
     return
   }
 
