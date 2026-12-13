@@ -31,7 +31,7 @@
 
   const bar = document.createElement("div");
   bar.className = "cm-ui cm-bar";
-  bar.innerHTML = '<button data-a="mode">Comment (C)</button><button data-a="list">Comments 0</button><button data-a="send">Send to Claude</button><button data-a="copy">Copy</button>';
+  bar.innerHTML = '<button data-a="mode">Comment (C)</button><button data-a="list">Comments 0</button><button data-a="send">Send to Claude</button><button data-a="copy">Copy</button><button data-a="clear">Clear</button>';
   document.body.append(bar);
   const pinLayer = document.createElement("div");
   pinLayer.className = "cm-ui";
@@ -142,9 +142,11 @@
     const a = e.target.closest("button")?.dataset.a;
     if (a === "mode") { mode = !mode; render(); }
     if (a === "list") openList();
+    if (a === "clear" && confirm("Clear the comments on this page?")) save(load().filter((c) => c.direction !== direction));
     if (a === "copy") { await navigator.clipboard.writeText(exportText()); e.target.textContent = "Copied"; setTimeout(() => (e.target.textContent = "Copy"), 1200); }
     if (a === "send") {
       const res = await fetch("submit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: exportText() }) }).catch(() => null);
+      if (res?.ok) save(load().filter((c) => c.direction !== direction));
       e.target.textContent = res?.ok ? "Sent" : "Send failed, use Copy";
     }
   });
