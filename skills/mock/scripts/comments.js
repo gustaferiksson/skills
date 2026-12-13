@@ -9,7 +9,7 @@
   const css = document.createElement("style");
   css.textContent = `
     .cm-ui, .cm-ui * { font: 13px/1.4 system-ui, sans-serif; box-sizing: border-box; }
-    .cm-bar { position: fixed; top: 12px; right: 12px; z-index: 2147483000; display: flex; gap: 6px; background: #111; color: #fff; padding: 6px; border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+    .cm-bar { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 2147483000; display: flex; gap: 6px; background: #111; color: #fff; padding: 6px; border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
     .cm-bar button { background: transparent; color: #fff; border: 0; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
     .cm-bar button:hover, .cm-bar button.on { background: #fff2; }
     .cm-bar button.on { background: #f59e0b; color: #111; }
@@ -21,7 +21,7 @@
     .cm-pop .row { display: flex; gap: 6px; justify-content: flex-end; }
     .cm-pop button { border: 1px solid #ddd; background: #fff; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
     .cm-pop button.primary { background: #111; color: #fff; border-color: #111; }
-    .cm-list { position: fixed; top: 60px; right: 12px; z-index: 2147483000; width: 340px; max-height: 70vh; overflow: auto; background: #fff; color: #111; border-radius: 10px; padding: 8px; box-shadow: 0 8px 32px rgba(0,0,0,.3); display: grid; gap: 6px; }
+    .cm-list { position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 2147483000; width: 340px; max-height: 70vh; overflow: auto; background: #fff; color: #111; border-radius: 10px; padding: 8px; box-shadow: 0 8px 32px rgba(0,0,0,.3); display: grid; gap: 6px; }
     .cm-item { border: 1px solid #eee; border-radius: 8px; padding: 8px; display: grid; gap: 4px; }
     .cm-item .meta { color: #666; font-size: 11px; }
     .cm-item button { justify-self: end; border: 0; background: none; color: #b91c1c; cursor: pointer; font-size: 11px; }
