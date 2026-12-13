@@ -1,6 +1,7 @@
 (() => {
   const KEY = "direction-comments";
   const direction = document.title.replace(/^Plug\s*·\s*/, "");
+  const version = document.lastModified;
   const load = () => JSON.parse(localStorage.getItem(KEY) || "[]");
   const save = (list) => { localStorage.setItem(KEY, JSON.stringify(list)); render(); };
   let mode = false;
@@ -122,7 +123,7 @@
     const close = () => pop.remove();
     const submit = () => {
       if (!area.value.trim()) return close();
-      save([...load(), { id: Date.now() + Math.random(), direction, screen: screenName(), path: pathOf(target), label: labelOf(target), quote, text: area.value.trim() }]);
+      save([...load(), { id: Date.now() + Math.random(), direction, version, screen: screenName(), path: pathOf(target), label: labelOf(target), quote, text: area.value.trim() }]);
       close();
     };
     pop.querySelector("[data-c]").onclick = close;
@@ -184,5 +185,6 @@
   addEventListener("hashchange", () => setTimeout(render, 50));
   addEventListener("resize", render);
   new MutationObserver(() => { clearTimeout(window.__cmT); window.__cmT = setTimeout(render, 100); }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ["class", "hidden", "style", "data-theme"] });
+  localStorage.setItem(KEY, JSON.stringify(load().filter((c) => c.direction !== direction || c.version === version)));
   render();
 })();

@@ -96,12 +96,14 @@ const server = createServer(async (req, res) => {
 
   const assetName = decodeURIComponent(pathname.slice(pagePath.length))
   if (req.method === "GET" && isDirectory && pathname.startsWith(pagePath) && assetName === basename(assetName) && TYPES[extname(assetName)] != null) {
-    const asset = await readFile(join(file, assetName)).catch(() => null)
+    const assetPath = join(file, assetName)
+    const asset = await readFile(assetPath).catch(() => null)
     if (asset == null) {
       res.writeHead(404).end()
       return
     }
-    res.writeHead(200, { "content-type": TYPES[extname(assetName)], "cache-control": "no-store" }).end(asset)
+    const { mtime } = await stat(assetPath)
+    res.writeHead(200, { "content-type": TYPES[extname(assetName)], "cache-control": "no-store", "last-modified": mtime.toUTCString() }).end(asset)
     return
   }
 
