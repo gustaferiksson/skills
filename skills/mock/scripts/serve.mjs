@@ -6,7 +6,7 @@ import { createServer } from "node:http"
 import { basename, extname, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 
-const USAGE = "usage: serve.mjs <page.html | directory> [--timeout 2h] [--no-open]"
+const USAGE = "usage: serve.mjs <page.html | directory> [--timeout 2h] [--no-open] | serve.mjs --listen [--port 49290] [--timeout 2h]"
 const MAX_BODY_BYTES = 64 * 1024
 const UNIT_MS = { s: 1000, m: 60_000, h: 3_600_000 }
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png" }
@@ -16,25 +16,28 @@ const { values, positionals } = parseArgs({
   options: {
     timeout: { type: "string", default: "2h" },
     "no-open": { type: "boolean", default: false },
+    listen: { type: "boolean", default: false },
+    port: { type: "string", default: "49290" },
   },
 })
 
 const timeoutMatch = /^(\d+)([smh])$/.exec(values.timeout)
-if (positionals.length !== 1 || timeoutMatch == null) {
+const expectedPositionals = values.listen ? 0 : 1
+if (positionals.length !== expectedPositionals || timeoutMatch == null || !/^\d+$/.test(values.port)) {
   console.error(USAGE)
   process.exit(64)
 }
 
-const file = resolve(positionals[0])
-const info = await stat(file).catch(() => {
+const file = values.listen ? undefined : resolve(positionals[0])
+const info = file && await stat(file).catch(() => {
   console.error(`Cannot read ${file}`)
   process.exit(66)
 })
-const isDirectory = info.isDirectory()
+const isDirectory = info ? info.isDirectory() : false
 
 const token = randomBytes(32).toString("hex")
 const pagePath = `/${token}/`
-const submitPath = `/${token}/submit`
+const submitPath = values.listen ? "/submit" : `/${token}/submit`
 
 const readBody = async (req) => {
   const chunks = []
@@ -48,6 +51,11 @@ const readBody = async (req) => {
 }
 
 const handleSubmit = async (req, res) => {
+  if (values.listen && (req.headers.origin != null || !String(req.headers["content-type"]).startsWith("application/json"))) {
+    res.writeHead(403).end("Only same-machine JSON posts are accepted")
+    return
+  }
+
   if (Number(req.headers["content-length"] ?? 0) > MAX_BODY_BYTES) {
     res.writeHead(413).end("Too large")
     return
@@ -81,6 +89,11 @@ const handleSubmit = async (req, res) => {
 
 const server = createServer(async (req, res) => {
   const { pathname } = new URL(req.url ?? "/", "http://127.0.0.1")
+
+  if (values.listen && !(req.method === "POST" && pathname === submitPath)) {
+    res.writeHead(404).end()
+    return
+  }
 
   if (req.method === "GET" && pathname === `/${token}`) {
     res.writeHead(302, { location: pagePath }).end()
@@ -134,17 +147,25 @@ const listen = (port) => new Promise((done, fail) => {
 })
 
 const timer = setTimeout(() => {
-  console.error(`No answers within ${values.timeout}; stopped serving ${file}`)
+  console.error(`No answers within ${values.timeout}; stopped serving ${file ?? "the listener"}`)
   process.exit(2)
 }, Number(timeoutMatch[1]) * UNIT_MS[timeoutMatch[2]])
 
-const stablePort = 40000 + (createHash("sha256").update(file).digest().readUInt16BE(0) % 10000)
-await listen(stablePort).catch(() => listen(0))
+const stablePort = file == null ? 0 : 40000 + (createHash("sha256").update(file).digest().readUInt16BE(0) % 10000)
+if (values.listen) {
+  await listen(Number(values.port)).catch((error) => {
+    console.error(`Cannot listen on 127.0.0.1:${values.port}: ${error.message}`)
+    process.exit(1)
+  })
+  console.log(`Listening for comments on http://127.0.0.1:${values.port}${submitPath}`)
+} else {
+  await listen(stablePort).catch(() => listen(0))
+}
 
 const url = `http://127.0.0.1:${server.address().port}${pagePath}`
 
-console.log(`Waiting for answers at ${url}`)
-if (!values["no-open"]) {
+if (!values.listen) console.log(`Waiting for answers at ${url}`)
+if (!values.listen && !values["no-open"]) {
   execFile("open", [url], (error) => {
     if (error != null) console.error(`Could not open a browser; visit ${url}`)
   })

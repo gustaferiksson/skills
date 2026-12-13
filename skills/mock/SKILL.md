@@ -95,3 +95,12 @@ Use when the question is the look of a whole app or several screens, or the user
 Rules that held across rounds: only features the real product has (no invented KPIs, feeds or filters), each figure once per page, no descriptive subtitles next to section titles, no dots or divider lines as separators.
 
 When done, roll the chosen direction out through the project's theme tokens and app shell first, then page by page.
+
+## App mode (comment across a running app)
+
+Use when the user wants to review the real running app page by page instead of a mock. Comments persist across routes, each records its route and an element anchor, and one Send posts them all grouped by route (`## /path?query`, then numbered lines).
+
+1. From the main session, in the background: `node <this skill's dir>/scripts/serve.mjs --listen --timeout 3h` (port 49290, `--port` to change; set `DEV_COMMENTS_PORT` for the dev server to match). A Send prints the answers block and exits, which wakes the session.
+2. Start the app's dev server with `DEV_COMMENTS_PLUGIN=<abs path to this skill's scripts/vite-comments.mjs>`. The app's vite config must import that path and add its default export as a plugin (serve only; it injects `comments.js` with `data-app` and proxies `/__comments/submit` to the listener, 503 if none runs so the page keeps its comments).
+3. The user presses C, clicks an element or selects text, and types a note. The list groups notes by route and clicking one navigates there.
+4. Send to Claude. Restart the listener for the next batch.

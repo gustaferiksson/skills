@@ -1,8 +1,17 @@
 (() => {
-  const KEY = "direction-comments";
-  const direction = document.title.replace(/^Plug\s*·\s*/, "");
+  const script = document.currentScript;
+  const APP = script?.hasAttribute("data-app") ?? false;
+  const KEY = APP ? "app-comments" : "direction-comments";
+  const direction = APP ? "app" : document.title.replace(/^Plug\s*·\s*/, "");
   const version = document.lastModified;
+  const submitUrl = APP ? new URL("submit", script.src).href : "submit";
+  const route = () => location.pathname + location.search;
   const load = () => JSON.parse(localStorage.getItem(KEY) || "[]");
+  const mine = () => load().filter((c) => APP || c.direction === direction);
+  const withoutMine = () => { const ids = new Set(mine().map((m) => m.id)); return load().filter((c) => !ids.has(c.id)); };
+  const onRoute = () => mine().filter((c) => !APP || c.route === route());
+  const resolveAnchor = (c) => { try { return document.querySelector(c.path); } catch { return null; } };
+  const hoverStripped = (s) => (s || "").replace(/\bcm-hover\b/, "").replace(/\s+/g, " ").trim();
   const save = (list) => { localStorage.setItem(KEY, JSON.stringify(list)); render(); };
   let mode = false;
   let hovered = null;
@@ -15,6 +24,9 @@
     .cm-bar button:hover, .cm-bar button.on { background: #fff2; }
     .cm-bar button.on { background: #f59e0b; color: #111; }
     .cm-hover { outline: 2px solid #f59e0b !important; outline-offset: 2px; cursor: crosshair !important; }
+    .cm-fixed .cm-pin { position: fixed; }
+    .cm-route { font-weight: 600; font-size: 12px; padding: 4px 2px 0; word-break: break-all; }
+    .cm-item.go { cursor: pointer; }
     .cm-pin { position: absolute; z-index: 2147482000; width: 22px; height: 22px; border-radius: 50%; background: #f59e0b; color: #111; font-weight: 700; display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0,0,0,.3); cursor: pointer; transform: translate(-50%, -50%); }
     .cm-pop { position: fixed; z-index: 2147483001; width: 320px; background: #fff; color: #111; border-radius: 10px; padding: 10px; box-shadow: 0 8px 32px rgba(0,0,0,.3); display: grid; gap: 8px; }
     .cm-pop textarea { width: 100%; min-height: 80px; border: 1px solid #ddd; border-radius: 6px; padding: 8px; resize: vertical; }
@@ -35,22 +47,36 @@
   bar.innerHTML = '<button data-a="mode">Comment (C)</button><button data-a="list">Comments 0</button><button data-a="send">Send to Claude</button><button data-a="copy">Copy</button><button data-a="clear">Clear</button>';
   document.body.append(bar);
   const pinLayer = document.createElement("div");
-  pinLayer.className = "cm-ui";
+  pinLayer.className = APP ? "cm-ui cm-fixed" : "cm-ui";
   document.body.append(pinLayer);
   let listEl = null;
 
+  const stableSelector = (el) => {
+    const testId = el.getAttribute("data-testid");
+    if (testId) return '[data-testid="' + CSS.escape(testId) + '"]';
+    if (el.id && !/:|^(base-ui|radix)/.test(el.id)) return "#" + CSS.escape(el.id);
+    return null;
+  };
   const pathOf = (el) => {
     const parts = [];
     while (el && el !== document.body) {
+      const stable = APP ? stableSelector(el) : null;
+      if (stable && document.querySelectorAll(stable).length === 1) return [stable, ...parts].join(" > ");
       const parent = el.parentElement;
       const index = [...parent.children].indexOf(el) + 1;
       parts.unshift(el.tagName.toLowerCase() + ":nth-child(" + index + ")");
       el = parent;
     }
-    return "body > " + parts.join(" > ");
+    return parts.length ? "body > " + parts.join(" > ") : "body";
   };
   const screenName = () => [...document.querySelectorAll("h1")].find((h) => h.offsetParent)?.textContent.trim() || location.hash || "page";
-  const labelOf = (el) => (el.getAttribute("aria-label") || el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 80);
+  const labelOf = (el) => {
+    const text = (el.getAttribute("aria-label") || el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 80);
+    if (!APP) return text;
+    const kind = el.getAttribute("role") || el.tagName.toLowerCase();
+    return text ? kind + ' "' + text + '"' : kind;
+  };
+  const pick = (el) => (APP ? el.closest("button, a") ?? el : el);
 
   const findQuoteRange = (el, quote) => {
     if (!quote) return null;
@@ -64,43 +90,70 @@
   };
 
   function render() {
-    const all = load();
-    const mine = all.filter((c) => c.direction === direction);
-    bar.querySelector('[data-a="list"]').textContent = "Comments " + mine.length;
+    renderPins();
+    if (listEl) fillList();
+  }
+
+  function renderPins() {
+    const here = onRoute();
+    bar.querySelector('[data-a="list"]').textContent = "Comments " + mine().length;
     bar.querySelector('[data-a="mode"]').classList.toggle("on", mode);
     pinLayer.innerHTML = "";
     const ranges = [];
-    mine.forEach((c, i) => {
-      const el = document.querySelector(c.path);
-      if (!el || !el.offsetParent && el.tagName !== "BODY") return;
+    here.forEach((c, i) => {
+      const el = resolveAnchor(c);
+      if (!el) return;
+      if (APP ? !el.getClientRects().length : !el.offsetParent && el.tagName !== "BODY") return;
       const range = findQuoteRange(el, c.quote);
       if (range) ranges.push(range);
       const box = (range || el).getBoundingClientRect();
       if (!box.width && !box.height) return;
+      if (APP && (box.bottom < 0 || box.top > innerHeight || box.right < 0 || box.left > innerWidth)) return;
       const pin = document.createElement("div");
       pin.className = "cm-pin";
       pin.textContent = i + 1;
       pin.title = c.text;
-      pin.style.left = box.left + scrollX + "px";
-      pin.style.top = box.top + scrollY + "px";
+      pin.style.left = box.left + (APP ? 0 : scrollX) + "px";
+      pin.style.top = box.top + (APP ? 0 : scrollY) + "px";
       pin.onclick = (e) => { e.stopPropagation(); openList(); };
       pinLayer.append(pin);
     });
     if (window.CSS?.highlights) CSS.highlights.set("cm-quote", new Highlight(...ranges));
-    if (listEl) fillList();
   }
 
+  const goTo = (c) => {
+    if (c.route !== route()) {
+      history.pushState(null, "", c.route);
+      dispatchEvent(new PopStateEvent("popstate"));
+    }
+    setTimeout(() => resolveAnchor(c)?.scrollIntoView({ block: "center" }), 400);
+  };
+
   function fillList() {
-    const mine = load().filter((c) => c.direction === direction);
-    listEl.innerHTML = mine.length ? "" : '<div class="cm-item">No comments yet. Press C, then click an element or select text.</div>';
-    mine.forEach((c, i) => {
-      const item = document.createElement("div");
-      item.className = "cm-item";
-      item.innerHTML = '<div class="meta"></div><div class="t"></div><button>Delete</button>';
-      item.querySelector(".meta").textContent = (i + 1) + ". " + c.screen + (c.quote ? ' · "' + c.quote + '"' : " · " + c.label);
-      item.querySelector(".t").textContent = c.text;
-      item.querySelector("button").onclick = () => save(load().filter((x) => x.id !== c.id));
-      listEl.append(item);
+    const all = mine();
+    listEl.innerHTML = all.length ? "" : '<div class="cm-item">No comments yet. Press C, then click an element or select text.</div>';
+    const routes = [...new Set(all.map((c) => (APP ? c.route : "")))];
+    routes.forEach((r) => {
+      if (APP) {
+        const head = document.createElement("div");
+        head.className = "cm-route";
+        head.textContent = r;
+        listEl.append(head);
+      }
+      all.filter((c) => !APP || c.route === r).forEach((c, i) => {
+        const item = document.createElement("div");
+        item.className = "cm-item";
+        item.innerHTML = '<div class="meta"></div><div class="t"></div><button>Delete</button>';
+        const what = c.quote ? '"' + c.quote + '"' : c.label;
+        item.querySelector(".meta").textContent = APP ? i + 1 + ". " + what : (i + 1) + ". " + c.screen + (c.quote ? ' · "' + c.quote + '"' : " · " + c.label);
+        item.querySelector(".t").textContent = c.text;
+        item.querySelector("button").onclick = (e) => { e.stopPropagation(); save(load().filter((x) => x.id !== c.id)); };
+        if (APP) {
+          item.classList.add("go");
+          item.onclick = () => goTo(c);
+        }
+        listEl.append(item);
+      });
     });
   }
   function openList() {
@@ -123,7 +176,9 @@
     const close = () => pop.remove();
     const submit = () => {
       if (!area.value.trim()) return close();
-      save([...load(), { id: Date.now() + Math.random(), direction, version, screen: screenName(), path: pathOf(target), label: labelOf(target), quote, text: area.value.trim() }]);
+      const entry = { id: Date.now() + Math.random(), direction, version, screen: screenName(), path: pathOf(target), label: labelOf(target), quote, text: area.value.trim() };
+      if (APP) entry.route = route();
+      save([...load(), entry]);
       close();
     };
     pop.querySelector("[data-c]").onclick = close;
@@ -134,7 +189,11 @@
   }
 
   const exportText = () => {
-    const all = load().filter((c) => c.direction === direction);
+    const all = mine();
+    if (APP) {
+      const routes = [...new Set(all.map((c) => c.route))];
+      return routes.map((r) => "## " + r + "\n" + all.filter((c) => c.route === r).map((c, i) => (i + 1) + ". " + (c.quote ? '"' + c.quote + '"' : c.label) + ": " + c.text).join("\n")).join("\n\n");
+    }
     const groups = [...new Set(all.map((c) => c.direction))];
     return groups.map((d) => d + "\n" + all.filter((c) => c.direction === d).map((c, i) => (i + 1) + ". [" + c.screen + "] " + (c.quote ? '"' + c.quote + '"' : c.label || c.path) + ": " + c.text).join("\n")).join("\n\n");
   };
@@ -143,12 +202,12 @@
     const a = e.target.closest("button")?.dataset.a;
     if (a === "mode") { mode = !mode; render(); }
     if (a === "list") openList();
-    if (a === "clear" && confirm("Clear the comments on this page?")) save(load().filter((c) => c.direction !== direction));
+    if (a === "clear" && confirm(APP ? "Clear all comments?" : "Clear the comments on this page?")) save(withoutMine());
     if (a === "copy") { await navigator.clipboard.writeText(exportText()); e.target.textContent = "Copied"; setTimeout(() => (e.target.textContent = "Copy"), 1200); }
     if (a === "send") {
-      const res = await fetch("submit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: exportText() }) }).catch(() => null);
-      if (res?.ok) save(load().filter((c) => c.direction !== direction));
-      e.target.textContent = res?.ok ? "Sent" : "Send failed, use Copy";
+      const res = await fetch(submitUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: exportText() }) }).catch(() => null);
+      if (res?.ok) save(withoutMine());
+      e.target.textContent = res?.ok ? "Sent" : APP && res ? "Send failed (" + res.status + "), use Copy" : "Send failed, use Copy";
     }
   });
 
@@ -160,7 +219,7 @@
   document.addEventListener("mouseover", (e) => {
     if (!mode || e.target.closest(".cm-ui")) return;
     hovered?.classList.remove("cm-hover");
-    hovered = e.target;
+    hovered = pick(e.target);
     hovered.classList.add("cm-hover");
   });
   document.addEventListener("mouseup", (e) => {
@@ -180,11 +239,32 @@
     e.stopPropagation();
     if (getSelection()?.toString().trim()) return;
     hovered?.classList.remove("cm-hover");
-    openPopover(e.target, "", e.clientX, e.clientY);
+    openPopover(pick(e.target), "", e.clientX, e.clientY);
   }, true);
   addEventListener("hashchange", () => setTimeout(render, 50));
   addEventListener("resize", render);
-  new MutationObserver(() => { clearTimeout(window.__cmT); window.__cmT = setTimeout(render, 100); }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ["class", "hidden", "style", "data-theme"] });
-  localStorage.setItem(KEY, JSON.stringify(load().filter((c) => c.direction !== direction || c.version === version)));
+  if (APP) {
+    for (const method of ["pushState", "replaceState"]) {
+      const original = history[method];
+      history[method] = function (...args) {
+        const result = original.apply(this, args);
+        dispatchEvent(new Event("cm-route"));
+        return result;
+      };
+    }
+    addEventListener("cm-route", () => setTimeout(render, 50));
+    addEventListener("popstate", () => setTimeout(render, 50));
+    let domTimer = 0;
+    new MutationObserver((records) => {
+      const relevant = records.some((r) => !r.target.closest?.(".cm-ui") && !(r.type === "attributes" && r.attributeName === "class" && hoverStripped(r.target.getAttribute("class")) === hoverStripped(r.oldValue)));
+      if (!relevant || domTimer) return;
+      domTimer = setTimeout(() => { domTimer = 0; render(); }, 150);
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ["class", "hidden", "style", "data-state", "aria-hidden"] });
+    let scrollFrame = 0;
+    addEventListener("scroll", () => { if (!scrollFrame) scrollFrame = requestAnimationFrame(() => { scrollFrame = 0; renderPins(); }); }, { capture: true, passive: true });
+  } else {
+    new MutationObserver(() => { clearTimeout(window.__cmT); window.__cmT = setTimeout(render, 100); }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ["class", "hidden", "style", "data-theme"] });
+    localStorage.setItem(KEY, JSON.stringify(load().filter((c) => c.direction !== direction || c.version === version)));
+  }
   render();
 })();
