@@ -1,11 +1,13 @@
 ---
 name: mock
-description: "Builds a local plain HTML configurator mock for UI design questions: a realistic preview the user clicks through with segmented settings, then copies a short code (key=value, locks, alternative requests, notes) that drives the next round. Use when the user asks how something should look, says \"mock this up\", \"try some options\", \"show me alternatives\", \"design variations\", or wants to compare layouts, placements or styles before building them."
+description: "Builds local plain HTML mocks for UI design questions. Small surfaces get a configurator: a realistic preview the user clicks through with segmented settings, then copies a short code (key=value, locks, alternative requests, notes) that drives the next round. Large surfaces (a whole app, several pages, a redesign that needs a leap rather than tweaks) get competing full-page design directions the user comments on in place, then a combined version. Use when the user asks how something should look, says \"mock this up\", \"try some options\", \"show me alternatives\", \"design variations\", or wants to compare layouts, placements or styles before building them."
 ---
 
 # Mock
 
 One self-contained HTML file the user opens locally, flips settings in, and answers with a pasteable code. The code is the spec.
+
+For a whole app or several pages, use [Directions](#directions-large-surfaces) instead: settings cannot express a redesign.
 
 ## Rules
 
@@ -79,3 +81,26 @@ Check every value of the settings you changed, not just the defaults. Headless c
 ## When done
 
 The final code is the spec. Build exactly that into the real code with the project's own components, then leave the mock in the scratch dir.
+
+## Directions (large surfaces)
+
+Use when the question is the look of a whole app or several screens, or the user wants a big step instead of tweaks.
+
+1. Pick 3 or 4 screens that cover the product's page types (a dashboard, a list, a detail page, a chat or form). Optionally run a research subagent first that writes `best-practices.md` (concrete rules with numbers and sources) and hand it to every direction.
+2. Launch 3 subagents in parallel, one direction each, named after a reference product set (for example Linear and Vercel, Stripe and Mercury, Attio and Notion). Each writes one self-contained `direction-<x>.html` into one scratch directory: the full app shell on every screen, real labels and figures read from the running app, a fixed bottom pill that switches screens (with a `#screen` hash) and toggles dark mode, charts as hand-drawn inline SVG, and `<script src="comments.js"></script>` before `</body>`. Each verifies every screen in both themes with headless Chrome and reports its 3 defining moves.
+3. Copy [scripts/comments.js](scripts/comments.js) into that directory and serve the directory: `node <this skill's dir>/scripts/serve.mjs <dir> --timeout 2h` in the background. It opens an index of the pages. In each page the user presses C, clicks an element or selects text, and types a note; notes show as numbered pins and highlights, persist in localStorage, and **Send to Claude** posts the current page's notes (`[screen] element or "quote": note`). The server exits after one send, like the configurator; serve again for the next batch.
+4. Feedback usually picks per screen ("colours of B, sidebar of C, products page of B"). Hand the picks plus every note to one agent that combines them into a single `direction-<name>.html`; show only that one from then on. Before each round copy the file to `.vN.html`, then iterate with the same agent (it keeps context) until the user says go.
+5. Notes that point at a raw selector path: open the page and read that element before acting on it.
+
+Rules that held across rounds: only features the real product has (no invented KPIs, feeds or filters), each figure once per page, no descriptive subtitles next to section titles, no dots or divider lines as separators.
+
+When done, roll the chosen direction out through the project's theme tokens and app shell first, then page by page.
+
+## App mode (comment across a running app)
+
+Use when the user wants to review the real running app page by page instead of a mock. Comments persist across routes, each records its route and an element anchor, and one Send posts them all grouped by route (`## /path?query`, then numbered lines).
+
+1. From the main session, in the background: `node <this skill's dir>/scripts/serve.mjs --listen --timeout 3h` (port 49290, `--port` to change; set `DEV_COMMENTS_PORT` for the dev server to match). A Send prints the answers block and exits, which wakes the session.
+2. Start the app's dev server with `DEV_COMMENTS_PLUGIN=<abs path to this skill's scripts/vite-comments.mjs>`. The app's vite config must import that path and add its default export as a plugin (serve only; it injects `comments.js` with `data-app` and proxies `/__comments/submit` to the listener, 503 if none runs so the page keeps its comments).
+3. The user presses C, clicks an element or selects text, and types a note. The list groups notes by route and clicking one navigates there.
+4. Send to Claude. Restart the listener for the next batch.
