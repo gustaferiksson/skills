@@ -1,6 +1,6 @@
 ---
 name: design-patterns
-description: Hierarchical catalog of the 23 GoF design patterns (creational, structural, behavioral) — source refactoring.guru. Lets the agent recognize a problem shape, jump to only the relevant category file, and propose the named pattern that fits. Bakes in explicit criticism so patterns aren't applied dogmatically. Use explicitly when the user says "/design-patterns", "/pattern", "what pattern fits here", "name this pattern", "is there a pattern for this", or asks for a named GoF/design pattern. For code smells and Fowler refactorings, use the `/refactor` skill instead.
+description: "Use only when the user asks which design pattern fits, to name a pattern, or for a named GoF pattern (Strategy, Builder, Observer and the rest of the 23). For code smells and Fowler refactorings, use /refactor instead."
 disable-model-invocation: true
 ---
 

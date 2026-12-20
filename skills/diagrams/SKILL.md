@@ -1,6 +1,6 @@
 ---
 name: diagrams
-description: "Draws draw.io diagrams as editable .drawio.svg files that render on GitHub and in any browser: AWS architecture diagrams with the official AWS icons, spec diagrams for a design or PR, and other diagrams (overviews, flowcharts, state machines). Renders a JPG preview so the agent can review its own work. Use when asked to draw, diagram, sketch or visualise an architecture, stack, data flow, design or process, or to edit an existing .drawio.svg."
+description: "Use when asked to draw, diagram, sketch or visualise an architecture, AWS stack, data flow, design, PR spec, flowchart or state machine, or to edit an existing .drawio.svg. Produces editable draw.io .drawio.svg files that render on GitHub, plus a JPG preview to review its own work."
 ---
 
 # Diagrams

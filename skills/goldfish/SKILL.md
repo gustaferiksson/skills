@@ -1,6 +1,6 @@
 ---
 name: goldfish
-description: "Checks a written design, plan, spec or knowledge file with fresh-context subagents (goldfish) that see only the document and the files it cites, never the conversation. Finds context the document silently leans on, gaps a critic would catch, and design decisions still left to the implementer. Use after drafting a design or plan for a feature with real decisions and before any code is written, when asked to 'goldfish' something, or to check whether a CLAUDE.md or README stands on its own. Skip for small, well-understood changes."
+description: "Use after drafting a design, plan or spec with real decisions and before any code is written, when asked to 'goldfish' something, or to check whether a CLAUDE.md, README or knowledge file stands on its own. Fresh-context subagents see only the document and the files it cites, and report context it leans on, gaps and decisions left to the implementer. Skip for small, well-understood changes."
 ---
 
 # Goldfish
