@@ -1,6 +1,6 @@
 ---
 name: briefing
-description: "Writes a local HTML briefing: a one-page memo that states the ask, then plain-language question cards grouped by theme, each with Claude's recommended option marked, and sends the answers straight back to the session with one click. Use when Claude needs decisions or input that are more than one-liners, has several related questions at once, or wants a plan, proposal, migration or design reviewed before acting. For one or two simple choices, use the built-in AskUserQuestion picker instead."
+description: "Use when Claude needs decisions or input that are more than one-liners, has several related questions at once, or wants a plan, proposal, migration or design reviewed before acting. Writes a local HTML memo of question cards with a recommended option marked, and the answers return to the session in one click. For one or two simple choices, use the built-in AskUserQuestion picker instead."
 ---
 
 # Briefing

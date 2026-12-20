@@ -1,6 +1,6 @@
 ---
 name: ddb-single-table
-description: Our house conventions for DynamoDB single-table design — PK/SK key construction, the per-repository KEYS/ACCESS objects, the CoreRepository/CorePartitionRepository pattern, GSI overloading, and entity modeling. Use when designing or editing a DynamoDB data model, adding a new entity or access pattern, writing a repository/data-access class, constructing PK/SK values, or reviewing single-table layout. Builds on Alex DeBrie's single-table design; defer to per-repo CLAUDE.md when it conflicts.
+description: "Use when designing or editing a DynamoDB data model: adding an entity or access pattern, writing a repository or data-access class, constructing PK/SK values, overloading a GSI, or reviewing a single-table layout. House conventions on top of Alex DeBrie's single-table design; the repo's CLAUDE.md wins when they conflict."
 ---
 
 # DynamoDB Single-Table Design

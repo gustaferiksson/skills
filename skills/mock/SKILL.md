@@ -1,6 +1,6 @@
 ---
 name: mock
-description: "Builds a local plain HTML configurator mock for UI design questions: a realistic preview the user clicks through with segmented settings, then copies a short code (key=value, locks, alternative requests, notes) that drives the next round. Use when the user asks how something should look, says \"mock this up\", \"try some options\", \"show me alternatives\", \"design variations\", or wants to compare layouts, placements or styles before building them."
+description: "Use when the user asks how something should look, says \"mock this up\", \"try some options\", \"show me alternatives\" or \"design variations\", or wants to compare layouts, placements or styles before building them. Builds a local HTML configurator mock whose copied settings code drives the next round."
 ---
 
 # Mock

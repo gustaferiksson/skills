@@ -1,6 +1,6 @@
 ---
 name: refactor
-description: Hierarchical catalog of code smells and Fowler-style refactoring techniques (source — refactoring.guru). Lets the agent diagnose a smell, jump to only the relevant category file, and propose the named refactoring that fixes it. Use explicitly when the user says "/refactor", "refactor this", "find a code smell", "name the smell here", "what refactoring fits", or asks for a named Fowler refactoring. For named design patterns (Strategy, Builder, Observer, etc.), use the `/design-patterns` skill instead. Do not auto-fire on every code change.
+description: "Use only when the user asks to refactor code, to find or name a code smell, or which named Fowler refactoring fits. Not for every code change. For named design patterns (Strategy, Builder, Observer), use /design-patterns instead."
 disable-model-invocation: true
 ---
 

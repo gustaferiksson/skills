@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Reviews a pull request, surfacing true bugs, code-quality failures, and design failure modes. Investigates code changes, permissions, infra, and naming/structure conventions, then outputs a slim, action-bucketed review (a one-word verdict first, a zoom-out section only when the change should be done completely differently, then one-line findings on bugs and lazy-senior-dev code quality grouped by what to do about them, then premortem failure modes). Use when the user asks to review a PR, mentions a PR number or URL, or says "review this PR", "check this PR", or "pr-review".
+description: "Use when the user asks to review or check a pull request, mentions a PR number or URL, or says \"pr-review\". Finds true bugs, code-quality failures and design failure modes, and reports them as a slim review with a one-word verdict and findings grouped by what to do about them."
 ---
 
 # PR Review
